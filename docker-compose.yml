@@ -1,0 +1,74 @@
+# Docker Composeのファイル形式バージョン（3.8は広く使われる安定版）
+version: '3.8'
+
+# サービス（コンテナ）の定義ブロック
+services:
+
+  # --- 1. データベース (MySQL) ---
+  db:
+    # Docker Hub公式のMySQL 5.7イメージを使用（安定版）
+    image: mysql:5.7
+    
+    # エラー等で停止しても自動で再起動する設定
+    restart: always
+    
+    # データベースの初期設定（環境変数）
+    environment:
+      # 管理者(root)パスワードの設定
+      MYSQL_ROOT_PASSWORD: rootpassword
+      # 自動作成するデータベース名
+      MYSQL_DATABASE: wordpress
+      # WordPress用の一般ユーザー名
+      MYSQL_USER: wp_user
+      # WordPress用の一般ユーザーパスワード
+      MYSQL_PASSWORD: wp_password
+      
+    # データの永続化設定（コンテナ削除対策）
+    volumes:
+      # ホスト側のボリューム 'db_data' をコンテナ内のデータ領域に紐付け
+      - db_data:/var/lib/mysql
+      
+    # 内部ネットワークへの参加
+    networks:
+      - wp_net
+
+  # --- 2. Webサーバー (WordPress) ---
+  wordpress:
+    # Docker Hub公式のWordPress最新版イメージを使用
+    image: wordpress:latest
+    
+    # 自動再起動の設定
+    restart: always
+    
+    # ポート転送設定
+    ports:
+      # ホスト側の8000番ポートへのアクセスをコンテナの80番へ流す
+      - "8000:80"
+      
+    # WordPressの接続設定（環境変数）
+    environment:
+      # 接続先DBホスト（サービス名:ポート番号）
+      WORDPRESS_DB_HOST: db:3306
+      # DB接続ユーザー名
+      WORDPRESS_DB_USER: wp_user
+      # DB接続パスワード
+      WORDPRESS_DB_PASSWORD: wp_password
+      # 使用するデータベース名
+      WORDPRESS_DB_NAME: wordpress
+      
+    # コンテンツデータの永続化設定
+    volumes:
+      - wp_data:/var/www/html
+      
+    # DBと同じネットワークに参加させて通信可能にする
+    networks:
+      - wp_net
+
+# データ永続化領域（ボリューム）の定義
+volumes:
+  db_data: # DBデータ保存用
+  wp_data: # Webデータ保存用
+
+# ネットワークの定義
+networks:
+  wp_net: # コンテナ間通信用ブリッジネットワーク
